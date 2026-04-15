@@ -105,7 +105,7 @@
         }
 
         /* =========================================
-           FORCE-FIXED MUSIC BUTTON
+           FORCE-FIXED MUSIC BUTTON - MAX PRIORITY
            ========================================= */
         #music-btn {
             position: fixed;
@@ -117,12 +117,14 @@
             border: 2px solid white;
             border-radius: 50%;
             cursor: pointer;
-            z-index: 9999;
-            display: none; /* Controlled by JS to appear after card opens */
+            z-index: 2147483647 !important; 
+            display: none; 
             justify-content: center;
             align-items: center;
             box-shadow: 0 4px 25px rgba(0,0,0,0.4);
             transition: transform 0.3s ease;
+            opacity: 1 !important;
+            visibility: visible !important;
         }
 
         #music-btn.visible {
@@ -139,6 +141,7 @@
             width: 28px;
             height: 28px;
             fill: #fff;
+            pointer-events: none;
         }
 
         .spin {
@@ -223,7 +226,6 @@
             margin: 2.5rem auto;
         }
 
-        /* Floating particles */
         #particles {
             position: fixed;
             top: 0; left: 0; width: 100%; height: 100%;
@@ -250,11 +252,9 @@
 </head>
 <body>
 
-    <!-- Audio Element: Updated to direct high-quality MP3 for Bismillah (Kailash Kher) -->
+    <!-- Audio Element using local file path -->
     <audio id="bg-music" loop preload="auto">
-        <source src="https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Ketsa/Alternative_Rhythms/Ketsa_-_04_-_Soul_Searching.mp3" type="audio/mpeg">
-        <!-- Note: Replace the src above with your actual direct mp3 link if you have a specific file hosted -->
-        <source src="https://www.raagsong.co/files/mp3/128/11993/Bismillah%20(Kailash%20Kher).mp3" type="audio/mpeg">
+        <source src="song.mp3" type="audio/mpeg">
     </audio>
 
     <div id="entry-screen">
@@ -270,7 +270,6 @@
     <div id="particles"></div>
 
     <main>
-        <!-- HERO -->
         <section id="hero">
             <div class="arabic-bismillah" style="font-family: var(--font-arabic); font-size: 2.5rem; color: var(--maroon);">بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيم</div>
             
@@ -293,7 +292,6 @@
             <p class="hindi">शादी मुबारक / निकाह</p>
         </section>
 
-        <!-- INVITATION -->
         <section id="invitation">
             <h2 class="guest-greeting" id="guest-greeting" style="font-family: var(--font-heading); color: var(--maroon); font-size: 1.8rem;">Dear Guest,</h2>
             <div class="divider" style="width: 50px;"></div>
@@ -306,7 +304,6 @@
             <p class="hindi">आपको हमारे निकाह के इस पावन अवसर पर शामिल होने के लिए सादर आमंत्रित किया जाता है। आपकी उपस्थिति हमारे लिए गौरव की बात होगी।</p>
         </section>
 
-        <!-- DETAILS -->
         <section id="details">
             <div class="event-box">
                 <h3 style="font-family: var(--font-heading); color: var(--maroon); font-size: 2rem;">When & Where</h3>
@@ -334,7 +331,6 @@
             </div>
         </section>
 
-        <!-- CLOSING -->
         <section id="closing">
             <p class="sub-heading" style="font-size: 0.9rem; margin-bottom: 1rem; color: var(--gold); letter-spacing: 2px;">WITH BEST COMPLIMENTS</p>
             <div style="font-family: var(--font-heading); color: var(--maroon); font-size: 1.2rem; line-height: 2;">
@@ -353,54 +349,68 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            /* 1. Personalization */
+            /* 1. URL Personalization */
             const urlParams = new URLSearchParams(window.location.search);
             const guestName = urlParams.get('Guest');
             const greeting = document.getElementById('guest-greeting');
-            if (guestName) {
+            if (guestName && greeting) {
                 greeting.innerHTML = `Dear <span style="font-family: var(--font-script); font-size: 2.2rem; color: var(--gold);">${guestName}</span>,`;
             }
 
-            /* 2. FORCED Audio Engine */
+            /* 2. Enhanced Audio Logic */
             const entry = document.getElementById('entry-screen');
             const audio = document.getElementById('bg-music');
             const btn = document.getElementById('music-btn');
             const iconPlay = document.getElementById('icon-play');
             const iconPause = document.getElementById('icon-pause');
             
-            // JUMP TO BISMILLAH: 38 Seconds
-            const lyricsStart = 38; 
-            let hasInitialized = false;
+            const startTimestamp = 38; // Target time: 38 seconds
 
-            const forcePlayAudio = async () => {
+            // Function to handle the start of audio
+            const handleAudioStart = async () => {
                 try {
-                    audio.currentTime = lyricsStart;
+                    btn.classList.add('visible');
+                    
+                    // Unmute and set volume
+                    audio.muted = false;
+                    audio.volume = 1.0;
+
+                    // IMPORTANT: Jump to timestamp first
+                    audio.currentTime = startTimestamp;
+                    
+                    // Start playback
                     const playPromise = audio.play();
                     
                     if (playPromise !== undefined) {
                         playPromise.then(() => {
-                            hasInitialized = true;
-                            btn.classList.add('visible', 'spin');
+                            btn.classList.add('spin');
                             iconPlay.style.display = 'none';
                             iconPause.style.display = 'block';
                         }).catch(error => {
-                            console.log("Autoplay blocked, showing button.");
-                            btn.classList.add('visible');
+                            console.warn("Autoplay was prevented. User needs to toggle manually.", error);
                         });
                     }
                 } catch (err) {
-                    btn.classList.add('visible');
+                    console.error("Audio trigger error:", err);
                 }
             };
 
-            // Main Trigger
+            // Entry Screen Trigger
             entry.addEventListener('click', () => {
                 entry.classList.add('hidden');
-                forcePlayAudio();
+                
+                // If metadata is already loaded, jump and play. 
+                // Otherwise, wait for metadata or just play (most modern browsers allow jump on play)
+                if (audio.readyState >= 1) {
+                    handleAudioStart();
+                } else {
+                    audio.addEventListener('loadedmetadata', handleAudioStart, { once: true });
+                }
             });
 
-            // Toggle logic
+            // Play/Pause Button Logic
             btn.addEventListener('click', (e) => {
+                e.preventDefault();
                 e.stopPropagation();
                 if (audio.paused) {
                     audio.play();
@@ -423,7 +433,7 @@
             }, { threshold: 0.1 });
             document.querySelectorAll('section').forEach(s => observer.observe(s));
 
-            /* 4. Particles */
+            /* 4. Background Particles */
             const pContainer = document.getElementById('particles');
             for(let i=0; i<30; i++) {
                 const p = document.createElement('div');
